@@ -1088,8 +1088,21 @@
     max-width: 560px;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: 1.35fr 1fr 0.85fr;
+    grid-template-columns: 1.8fr 0.9fr;
     gap: 8px;
+  }
+
+  .bottom-dock.mode-sheet .bottom-dock-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .bottom-dock.mode-sheet #dockInputBtn,
+  .bottom-dock.mode-sheet #dockTopBtn {
+    display: none;
+  }
+
+  .bottom-dock:not(.mode-sheet) #dockSaveBtn {
+    display: none;
   }
 
   .dock-btn {
@@ -2190,10 +2203,14 @@
     syncTypeUI();
     updateSheetPreview();
     document.getElementById("sheetBackdrop").classList.remove("hidden");
+    const dock = document.getElementById("bottomDock");
+    if (dock) dock.classList.add("mode-sheet");
   }
 
   function closeDaySheet() {
     document.getElementById("sheetBackdrop").classList.add("hidden");
+    const dock = document.getElementById("bottomDock");
+    if (dock) dock.classList.remove("mode-sheet");
     activeDate = null;
   }
 
