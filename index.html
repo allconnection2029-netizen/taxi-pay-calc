@@ -2718,15 +2718,68 @@
   /* ===== BOTTOM FIXED DOCK (매출 입력 · 저장 · TOP) ===== */
   document.getElementById("dockInputBtn").addEventListener("click", () => {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth() + 1;
-    const d = now.getDate();
-    if (viewYear !== y || viewMonth !== m) {
-      viewYear = y;
-      viewMonth = m;
-      renderMain();
-    }
-    openDaySheet(fmtDate(y, m, d));
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const dowNames = ["일", "월", "화", "수", "목", "금", "토"];
+    const isDawn = now.getHours() < 10;
+
+    const pickDate = (dt) => {
+      const y = dt.getFullYear();
+      const m = dt.getMonth() + 1;
+      const d = dt.getDate();
+      if (viewYear !== y || viewMonth !== m) {
+        viewYear = y;
+        viewMonth = m;
+        renderMain();
+      }
+      openDaySheet(fmtDate(y, m, d));
+    };
+
+    const existing = document.getElementById("quickDateBackdrop");
+    if (existing) existing.remove();
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "quickDateBackdrop";
+    backdrop.className = "sheet-backdrop";
+    backdrop.style.zIndex = "110";
+    const yLabel = `${yesterday.getMonth() + 1}월 ${yesterday.getDate()}일 (${dowNames[yesterday.getDay()]})`;
+    const tLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 (${dowNames[now.getDay()]})`;
+
+    backdrop.innerHTML = `
+      <div class="sheet" style="max-width:440px; padding:18px 16px 22px;">
+        <div class="sheet-head" style="margin-bottom:14px;">
+          <div>
+            <div class="sheet-title" style="font-size:17px;">어느 날짜 매출을 입력할까요?</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:3px;">야간 근무 후 새벽에는 '어제'를 선택해 주세요.</div>
+          </div>
+          <button type="button" class="sheet-close" id="closeQuickDate" aria-label="닫기">✕</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button type="button" id="pickYesterdayBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:15px 16px; border-radius:14px; font-size:16px; font-weight:800; cursor:pointer; border:2px solid ${isDawn ? "#facc15" : "var(--border)"}; background:${isDawn ? "#facc15" : "var(--surface-2)"}; color:${isDawn ? "#111827" : "var(--text)"};">
+            <span>어제 · ${yLabel}</span>
+            <span style="font-size:12px; font-weight:700; opacity:0.85;">${isDawn ? "야간 추천" : "전날"}</span>
+          </button>
+          <button type="button" id="pickTodayBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:15px 16px; border-radius:14px; font-size:16px; font-weight:800; cursor:pointer; border:2px solid ${!isDawn ? "#facc15" : "var(--border)"}; background:${!isDawn ? "#facc15" : "var(--surface-2)"}; color:${!isDawn ? "#111827" : "var(--text)"};">
+            <span>오늘 · ${tLabel}</span>
+            <span style="font-size:12px; font-weight:700; opacity:0.85;">${!isDawn ? "당일" : "오늘"}</span>
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const closeQuick = () => backdrop.remove();
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeQuick();
+    });
+    backdrop.querySelector("#closeQuickDate").addEventListener("click", closeQuick);
+    backdrop.querySelector("#pickYesterdayBtn").addEventListener("click", () => {
+      closeQuick();
+      pickDate(yesterday);
+    });
+    backdrop.querySelector("#pickTodayBtn").addEventListener("click", () => {
+      closeQuick();
+      pickDate(now);
+    });
   });
 
   document.getElementById("dockSaveBtn").addEventListener("click", () => {
