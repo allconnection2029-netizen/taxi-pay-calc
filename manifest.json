@@ -1,0 +1,23 @@
+{
+  "name": "택시 성과급 계산기",
+  "short_name": "택시 성과급",
+  "description": "회사별 기준금·통행료·추가근무 비율을 설정해 월 성과급을 자동 계산합니다. (기기 내 로컬 저장)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
