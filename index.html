@@ -689,6 +689,40 @@
     text-overflow: ellipsis;
   }
 
+  .quick-toggles {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  .qbtn {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .qbtn:active { transform: scale(0.95); }
+
+  .qbtn.active-extra {
+    background: var(--purple-soft);
+    border-color: var(--purple);
+    color: var(--purple-text);
+  }
+
+  .qbtn.active-leave {
+    background: var(--green-soft);
+    border-color: var(--green);
+    color: var(--green-text);
+  }
+
   .day-right {
     text-align: right;
     flex-shrink: 0;
@@ -1795,6 +1829,15 @@
         rightHtml = `<div class="day-amount muted">—</div>`;
       }
 
+      const isExtra = eff === "extra";
+      const isLeave = eff === "leave";
+      const quickHtml = `
+        <div class="quick-toggles">
+          <button type="button" class="qbtn ${isExtra ? "active-extra" : ""}" data-qdate="${ds}" data-qtype="extra">${isExtra ? "✓ 추가" : "추가"}</button>
+          <button type="button" class="qbtn ${isLeave ? "active-leave" : ""}" data-qdate="${ds}" data-qtype="leave">${isLeave ? "✓ 월차" : "월차"}</button>
+        </div>
+      `;
+
       row.innerHTML = `
         <div class="day-date">
           <div class="num">${d}</div>
@@ -1803,9 +1846,17 @@
         <div class="day-body">
           <div class="day-badges">${badgesHtml}</div>
           <div class="day-detail">${escapeHtml(detailText)}</div>
+          ${quickHtml}
         </div>
         <div class="day-right">${rightHtml}</div>
       `;
+
+      row.querySelectorAll(".qbtn").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          toggleQuickType(btn.dataset.qdate, btn.dataset.qtype);
+        });
+      });
 
       row.addEventListener("click", () => openDaySheet(ds));
       frag.appendChild(row);
@@ -1813,6 +1864,31 @@
 
     list.innerHTML = "";
     list.appendChild(frag);
+  }
+
+  function toggleQuickType(dateStr, targetType) {
+    const existing = entries[dateStr] || {};
+    const hasSales = num(existing.card) > 0 || num(existing.cash) > 0 || num(existing.toll) > 0 || num(existing.returnToll) > 0 || num(existing.gas) > 0 || num(existing.meter) > 0;
+    const currentEff = getEffectiveType(dateStr);
+
+    if (currentEff === targetType) {
+      if (hasSales) {
+        entries[dateStr] = { ...existing, type: "work" };
+      } else if (existing.memo) {
+        entries[dateStr] = { ...existing, type: "off" };
+      } else {
+        delete entries[dateStr];
+      }
+      toast(`${targetType === "extra" ? "추가근무" : "월차"} 해제됨`);
+    } else {
+      entries[dateStr] = {
+        ...existing,
+        type: targetType
+      };
+      toast(`${targetType === "extra" ? "추가근무" : "월차"} 적용됨`);
+    }
+    saveEntries();
+    renderMain();
   }
 
   function escapeHtml(str) {
