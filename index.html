@@ -1059,12 +1059,76 @@
     grid-template-columns: 1fr 2fr;
     gap: 8px;
     margin-top: 12px;
+    position: sticky;
+    bottom: -16px;
+    background: var(--surface);
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    z-index: 5;
+  }
+
+  body {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .bottom-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    background: rgba(15, 23, 42, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .bottom-dock-inner {
+    max-width: 560px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 0.85fr;
+    gap: 8px;
+  }
+
+  .dock-btn {
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  .dock-btn.primary {
+    background: #facc15;
+    color: #111827;
+    border-color: #facc15;
+  }
+
+  .dock-btn.save {
+    background: #10b981;
+    color: #052e16;
+    border-color: #34d399;
+  }
+
+  .dock-btn:active {
+    opacity: 0.82;
+    transform: translateY(1px);
   }
 
   .toast {
     position: fixed;
     left: 50%;
-    bottom: 24px;
+    bottom: 74px;
     transform: translateX(-50%);
     background: #0f172a;
     color: #fff;
@@ -1467,6 +1531,14 @@
     </div>
   </div>
 </div>
+
+<nav class="bottom-dock" id="bottomDock" aria-label="하단 빠른 메뉴">
+  <div class="bottom-dock-inner">
+    <button type="button" class="dock-btn primary" id="dockInputBtn">➕ 매출 입력</button>
+    <button type="button" class="dock-btn save" id="dockSaveBtn">💾 저장</button>
+    <button type="button" class="dock-btn" id="dockTopBtn">⬆ TOP</button>
+  </div>
+</nav>
 
 <div class="toast" id="toast"></div>
 
@@ -2642,6 +2714,42 @@
   document.getElementById("menuGuideBtn").addEventListener("click", () => {
     closeBoardMenu();
     window.location.href = "./guide.html";
+  });
+
+  /* ===== BOTTOM FIXED DOCK (매출 입력 · 저장 · TOP) ===== */
+  document.getElementById("dockInputBtn").addEventListener("click", () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    if (viewYear !== y || viewMonth !== m) {
+      viewYear = y;
+      viewMonth = m;
+      renderMain();
+    }
+    openDaySheet(fmtDate(y, m, d));
+  });
+
+  document.getElementById("dockSaveBtn").addEventListener("click", () => {
+    const sheetOpen = !document.getElementById("sheetBackdrop").classList.contains("hidden");
+    if (sheetOpen && activeDate) {
+      document.getElementById("sheetSaveBtn").click();
+      return;
+    }
+    const settingsOpen = !document.getElementById("settingsView").classList.contains("hidden");
+    if (settingsOpen) {
+      const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+      if (saveSettingsBtn) {
+        saveSettingsBtn.click();
+        return;
+      }
+    }
+    saveEntries();
+    toast("현재 입력 내역을 안전하게 저장했어요!");
+  });
+
+  document.getElementById("dockTopBtn").addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   /* ===== INIT ===== */
