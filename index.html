@@ -2119,21 +2119,129 @@
     return tesseractPromise;
   }
 
-  function parseReceiptNumbers(text) {
-    const clean = String(text || "").replace(/,/g, "").replace(/\s+/g, " ");
-    const out = {};
-    // 1) 가스/주유 영수증 판별
-    const isGas = /가스|부탄|충전|유류|LPG|리터|\bL\b/i.test(clean);
-    if (isGas) {
-      const m = clean.match(/(?:금\s*액|합\s*계|승인\s*금액|결제\s*금액)[^0-9]{0,12}(\d{4,6})/);
-      if (m) out.gas = num(m[1]);
+  function preprocessImageToCanvas(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        // 적당한 해상도로 리사이즈 (가로/세로 최대 1600px)
+        const maxSide = 1600;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        const scale = Math.min(1, maxSide / Math.max(w, h));
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const im = ctx.getImageData(0, 0, w, h);
+        const d = im.data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          d[i] = d[i + 1] = d[i + 2] = g;
+          sum += g;
+        }
+        const avg = sum / (d.length / 4);
+        // 티머니 단말기처럼 어두운 배경에 흰 글씨면 자동 반전!
+        const invert = avg < 115;
+
+        // 명암 스트레칭 (그림자·흐린 글씨 선명하게)
+        for (let i = 0; i < d.length; i += 4) {
+          let g = invert ? 255 - d[i] : d[i];
+          g = (g - 128) * 1.45 + 128;
+          g = Math.max(0, Math.min(255, g));
+          d[i] = d[i + 1] = d[i + 2] = g;
+        }
+        ctx.putImageData(im, 0, 0);
+        resolve(c);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("이미지 읽기 실패"));
+      };
+      img.src = url;
+    });
+  }
+
+  function extractWonCandidates(raw) {
+    // 콤마/점/공백 섞인 4~7자리 금액 후보 전부 뽑기 (예: 442,000 / 51,010 / 395.000)
+    const nums = [];
+    const re = /\b(\d{1,3}(?:[,. ]\d{3})+|\d{4,7})\b/g;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      const val = num(m[1].replace(/[,. ]/g, ""));
+      // 연도/전화/시간 제외: 1,000원 ~ 2,000,000원
+      if (val >= 1000 && val <= 2000000) {
+        // 2020~2035 연도 제외
+        if (val >= 2020 && val <= 2035) continue;
+        // 10원 단위 이상(한국 택시/LPG 영수증 현실 범위)
+        if (val % 10 === 0) nums.push(val);
+      }
     }
-    // 2) 티머니 거래내역조회: 총합계 -> 카드 매출 후보
-    const mTotal = clean.match(/(?:총\s*합\s*계|카드\s*합\s*계|카드\s*매\s*출)[^0-9]{0,14}(\d{4,7})/);
-    if (mTotal) out.card = num(mTotal[1]);
-    // 3) 미터기 메인 화면: 수입금 -> 미터기 참고용 후보
-    const mMeter = clean.match(/(?:수\s*입\s*금|미\s*터\s*기)[^0-9]{0,12}(\d{4,7})/);
-    if (mMeter) out.meter = num(mMeter[1]);
+    return nums;
+  }
+
+  function parseReceiptNumbers(text) {
+    const raw = String(text || "");
+    const clean = raw.replace(/,/g, "").replace(/\s+/g, " ");
+    const out = {};
+
+    // 1) 키워드 기반 (오탈자 허용 유연 매칭)
+    const isGas = /가스|가쓰|부탄|충전|유류|LPG|부탠|단가|공급|세액|리터|\b\d+\.\d{2,3}\s*L\b/i.test(clean);
+    const isTmoneyTotal = /거래내역|내역인쇄|상세내역|집계시작|집계종료|교통카드|총합|합계|현금영수증/.test(clean);
+    const isMeterMain = /수입|입금|빈차|시외|시내|지불|수기결제|예약중|호출|OBD/.test(clean);
+
+    // 가스 영수증: 금액 뒤 4~6자리 or 1만~15만 사이 10원 단위 최대 금액
+    if (isGas) {
+      const m = clean.match(/(?:금\s*액|금\s*약|합\s*계|승인|결제)[^0-9]{0,14}(\d{4,6})/);
+      if (m) {
+        out.gas = num(m[1]);
+      } else {
+        const cands = extractWonCandidates(raw).filter(v => v >= 5000 && v <= 150000);
+        if (cands.length) out.gas = Math.max(...cands);
+      }
+    }
+
+    // 티머니 거래내역조회: 총합계 -> 카드 매출
+    if (isTmoneyTotal && !isGas) {
+      const mTotal = clean.match(/(?:총\s*합|합\s*계|합\s*겨|총\s*액|카\s*드)[^0-9]{0,16}(\d{4,7})/);
+      if (mTotal) {
+        out.card = num(mTotal[1]);
+      } else {
+        const cands = extractWonCandidates(raw).filter(v => v >= 10000 && v <= 1500000);
+        if (cands.length) out.card = Math.max(...cands);
+      }
+    }
+
+    // 미터기 메인 화면: 수입금 -> 미터기 참고용
+    if (isMeterMain && !isGas) {
+      const mMeter = clean.match(/(?:수\s*입|입\s*금|미\s*터)[^0-9]{0,14}(\d{4,7})/);
+      if (mMeter) {
+        out.meter = num(mMeter[1]);
+      } else {
+        const cands = extractWonCandidates(raw).filter(v => v >= 10000 && v <= 1500000);
+        if (cands.length) out.meter = Math.max(...cands);
+      }
+    }
+
+    // 2) 최후 폴백: 키워드를 다 놓쳤을 때도 "XXX,000원" 같은 뚜렷한 금액이 있으면 후보 제안
+    if (!out.card && !out.gas && !out.meter) {
+      const wonMatch = raw.match(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원/);
+      if (wonMatch) {
+        const v = num(wonMatch[1].replace(/[,.]/g, ""));
+        if (v >= 5000 && v <= 120000 && v % 100 !== 0) {
+          out.gas = v; // 51,010원처럼 10원 단위면 가스비 가능성 높음
+        } else if (v >= 10000 && v <= 1500000) {
+          out.card = v;
+        }
+      }
+    }
     return out;
   }
 
@@ -2145,10 +2253,11 @@
     img.src = objUrl;
     img.classList.remove("hidden");
 
-    status.textContent = "⏳ 사진을 읽는 중입니다... (첫 1회는 약 5~10초 걸릴 수 있어요)";
+    status.textContent = "⏳ 사진 명암 보정 후 글자 읽는 중... (첫 1회는 약 5~10초)";
     try {
+      const canvas = await preprocessImageToCanvas(file);
       const T = await loadTesseract();
-      const res = await T.recognize(file, "kor+eng", {
+      const res = await T.recognize(canvas, "kor+eng", {
         logger: m => {
           if (m.status === "recognizing text" && typeof m.progress === "number") {
             status.textContent = `⏳ 글자 인식 중... ${Math.round(m.progress * 100)}%`;
@@ -2174,13 +2283,16 @@
       updateSheetPreview();
 
       if (applied.length > 0) {
-        status.textContent = `✅ 자동 입력: ${applied.join(" · ")} (위 사진 보고 틀린 숫자만 살짝 고쳐 주세요!)`;
+        status.textContent = `✅ 자동 입력: ${applied.join(" · ")} (사진과 맞는지 꼭 확인하세요!)`;
         toast("인식된 숫자를 채웠어요!");
       } else {
-        status.textContent = "⚠ 자동 추출이 어려워요. 위 사진을 보면서 직접 숫자를 입력해 주세요.";
+        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 60);
+        status.textContent = snippet
+          ? `⚠ 금액을 못 찾았어요 (읽힌 글자: "${snippet}...") — 직접 입력해 주세요.`
+          : "⚠ 사진에서 글자를 못 읽었어요. 밝고 정면으로 다시 찍거나 직접 입력해 주세요.";
       }
     } catch {
-      status.textContent = "⚠ 오프라인이거나 인식 도구를 불러오지 못했어요. 위 사진을 보면서 직접 입력해 주세요.";
+      status.textContent = "⚠ 오프라인이거나 인식 도구를 불러오지 못했어요. 직접 입력해 주세요.";
     }
   }
 
