@@ -2239,10 +2239,6 @@
         const net = settings.extraGasSelf ? gross - gas : gross;
         html += `<div class="preview-row"><span>추가근무 본인 몫 (${settings.extraRate}%${settings.extraGasSelf ? "-가스" : ""})</span><strong class="ok">${won(net)}</strong></div>`;
       }
-      if (meter > 0) {
-        const gap = rs.gross - meter;
-        html += `<div class="preview-row"><span>미터기 참고 비교</span><strong class="${gap === 0 ? "ok" : ""}">${gap === 0 ? "일치" : `차이 ${gap > 0 ? "+" : ""}${won(gap)}`}</strong></div>`;
-      }
       box.innerHTML = html;
     } else if (activeType === "leave") {
       box.innerHTML = `<div class="preview-row"><span>월차 처리</span><strong>${settings.deductLeave ? `기준금 -${won(settings.dailyQuota)} 차감` : "기준금 차감 없음"}</strong></div>`;
