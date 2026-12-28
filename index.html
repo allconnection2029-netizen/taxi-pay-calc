@@ -2095,7 +2095,7 @@
         detailText = e?.memo || (settings.deductHoliday ? `기준금 -${won(settings.dailyQuota)}` : "공휴일");
         rightHtml = `<div class="day-amount muted">${settings.deductHoliday ? "자동 차감" : "휴무"}</div>`;
       } else {
-        badgesHtml += `<span class="tag tag-off">휴무</span>`;
+        if (ds < TODAY_STR) badgesHtml += `<span class="tag tag-off">휴무</span>`;
         detailText = e?.memo || "눌러서 매출·월차·추가근무 입력";
         rightHtml = `<div class="day-amount muted">—</div>`;
       }
