@@ -32,10 +32,36 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  .floating-home {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    right: 14px;
+    z-index: 90;
+    background: rgba(19, 28, 46, 0.92);
+    color: var(--yellow);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 900;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .floating-home:active {
+    background: var(--yellow);
+    color: var(--yellow-ink);
+  }
+
   .wrap {
     max-width: 560px;
     margin: 0 auto;
-    padding: 18px 16px calc(36px + env(safe-area-inset-bottom));
+    padding: 52px 16px calc(36px + env(safe-area-inset-bottom));
   }
 
   .hero {
@@ -228,6 +254,7 @@
 </style>
 </head>
 <body>
+<a href="./" class="floating-home" aria-label="홈으로">🏠 홈</a>
 <div class="wrap">
   <div class="hero">
     <div class="hero-badge">🚕 법인택시 기사 전용 · 1분 안내</div>
