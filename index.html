@@ -1313,6 +1313,7 @@
               <button type="button" class="board-menu-item" id="menuSettingsBtn">⚙ 설정 변경</button>
               <button type="button" class="board-menu-item" id="menuShareBtn">📤 계산기 공유</button>
               <button type="button" class="board-menu-item" id="menuMonthlyBtn">📊 월별 입력 내역</button>
+              <button type="button" class="board-menu-item" id="menuGuideBtn">📖 사용 설명서</button>
             </div>
           </div>
         </div>
@@ -2636,6 +2637,11 @@
   document.getElementById("menuMonthlyBtn").addEventListener("click", () => {
     closeBoardMenu();
     openMonthlySummary();
+  });
+
+  document.getElementById("menuGuideBtn").addEventListener("click", () => {
+    closeBoardMenu();
+    window.location.href = "./guide.html";
   });
 
   /* ===== INIT ===== */
