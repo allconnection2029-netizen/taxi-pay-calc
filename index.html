@@ -815,21 +815,21 @@
 
   .type-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
     margin-bottom: 14px;
   }
 
   .type-btn {
-    height: 42px;
-    border-radius: 11px;
+    height: 44px;
+    border-radius: 12px;
     border: 1.5px solid var(--border);
     background: var(--surface-2);
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 800;
     cursor: pointer;
-    padding: 0 2px;
+    padding: 0 4px;
   }
 
   .type-btn.active[data-type="work"] {
@@ -1203,11 +1203,9 @@
     </div>
 
     <div class="type-grid" id="typeGrid">
-      <button type="button" class="type-btn" data-type="work">일반</button>
-      <button type="button" class="type-btn" data-type="extra">추가</button>
+      <button type="button" class="type-btn" data-type="work">일반근무</button>
+      <button type="button" class="type-btn" data-type="extra">추가근무</button>
       <button type="button" class="type-btn" data-type="leave">월차</button>
-      <button type="button" class="type-btn" data-type="holiday">공휴일</button>
-      <button type="button" class="type-btn" data-type="off">휴무</button>
     </div>
 
     <div id="salesFields">
@@ -1911,8 +1909,8 @@
     document.getElementById("sheetDateTitle").textContent = `${m}월 ${d}일 (${dow})${isToday ? " · 오늘" : ""}`;
     document.getElementById("sheetHolLabel").textContent = holName ? holName : "";
 
-    // 기존 기록 없으면 바로 매출 입력하기 편하게 "일반" 선택 상태로 오픈
-    activeType = e && e.type ? e.type : "work";
+    // 기존 기록 없으면 바로 매출 입력하기 편하게 "일반근무" 선택 상태로 오픈
+    activeType = (e && (e.type === "work" || e.type === "extra" || e.type === "leave")) ? e.type : "work";
 
     document.getElementById("f_card").value = e?.card ? e.card : "";
     document.getElementById("f_cash").value = e?.cash ? e.cash : "";
