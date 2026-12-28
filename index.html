@@ -453,6 +453,116 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 12px;
+    position: relative;
+  }
+
+  .board-top-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .board-more-btn {
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .board-more-btn:active {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .board-menu {
+    position: absolute;
+    top: 38px;
+    right: 0;
+    min-width: 176px;
+    background: #182235;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    z-index: 60;
+  }
+
+  .board-menu-item {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 11px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .board-menu-item:hover,
+  .board-menu-item:active {
+    background: rgba(250, 204, 21, 0.18);
+    color: #facc15;
+  }
+
+  .monthly-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+
+  .monthly-card:active {
+    border-color: #facc15;
+  }
+
+  .monthly-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .monthly-card-head strong {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--text);
+  }
+
+  .monthly-card-head span {
+    font-size: 12px;
+    font-weight: 800;
+    color: #facc15;
+  }
+
+  .monthly-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .monthly-card-grid b {
+    color: var(--text);
+    font-weight: 800;
   }
 
   .board-title {
@@ -1196,7 +1306,15 @@
       <div class="scoreboard">
         <div class="board-top">
           <div class="board-title" id="boardTitle">이번 달 전광판</div>
-          <span class="status-pill pending" id="boardPill">기준금 진행 중</span>
+          <div class="board-top-right">
+            <span class="status-pill pending" id="boardPill">기준금 진행 중</span>
+            <button type="button" class="board-more-btn" id="boardMoreBtn" aria-label="더보기 메뉴">⋮</button>
+            <div class="board-menu hidden" id="boardMenu">
+              <button type="button" class="board-menu-item" id="menuSettingsBtn">⚙ 설정 변경</button>
+              <button type="button" class="board-menu-item" id="menuShareBtn">📤 계산기 공유</button>
+              <button type="button" class="board-menu-item" id="menuMonthlyBtn">📊 월별 입력 내역</button>
+            </div>
+          </div>
         </div>
 
         <div class="board-gross-bar">
@@ -2392,6 +2510,132 @@
     a.remove();
     URL.revokeObjectURL(url);
     toast("CSV 파일을 저장했어요.");
+  });
+
+  /* ===== BOARD MORE MENU (설정 변경 · 공유 · 월별 내역) ===== */
+  const SHARE_URL = "https://allconnection2029-netizen.github.io/taxi-pay-calc/";
+  const boardMoreBtn = document.getElementById("boardMoreBtn");
+  const boardMenu = document.getElementById("boardMenu");
+
+  function closeBoardMenu() {
+    boardMenu.classList.add("hidden");
+  }
+
+  boardMoreBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    boardMenu.classList.toggle("hidden");
+  });
+
+  document.addEventListener("click", (ev) => {
+    if (!boardMenu.classList.contains("hidden") && !boardMenu.contains(ev.target) && ev.target !== boardMoreBtn) {
+      closeBoardMenu();
+    }
+  });
+
+  document.getElementById("menuSettingsBtn").addEventListener("click", () => {
+    closeBoardMenu();
+    openSettings(false);
+  });
+
+  document.getElementById("menuShareBtn").addEventListener("click", async () => {
+    closeBoardMenu();
+    const shareData = {
+      title: "택시 성과급 계산기",
+      text: "법인택시 일매출·통행료·가스비·추가근무 자동 정산 계산기입니다. 브라우저에서 열어 '홈 화면에 추가'하면 앱처럼 바로 쓸 수 있어요.",
+      url: SHARE_URL
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(SHARE_URL);
+      toast("공유 링크를 복사했어요! 카톡에 붙여넣기 하세요.");
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = SHARE_URL;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("공유 링크를 복사했어요!"); } catch { toast(SHARE_URL); }
+      ta.remove();
+    }
+  });
+
+  function openMonthlySummary() {
+    const oldBackdrop = document.getElementById("monthlyModalBackdrop");
+    if (oldBackdrop) oldBackdrop.remove();
+
+    const monthSet = new Set();
+    monthSet.add(`${viewYear}-${String(viewMonth).padStart(2, "0")}`);
+    Object.keys(entries || {}).forEach(ds => {
+      const m = String(ds).match(/^(\d{4})-(\d{2})-\d{2}$/);
+      if (m) monthSet.add(`${m[1]}-${m[2]}`);
+    });
+    const months = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+    const cardsHtml = months.map(ym => {
+      const [ys, ms] = ym.split("-");
+      const y = Number(ys), m = Number(ms);
+      const savedY = viewYear, savedM = viewMonth;
+      viewYear = y; viewMonth = m;
+      const calc = calcMonth();
+      viewYear = savedY; viewMonth = savedM;
+      return `
+        <div class="monthly-card" data-ym="${ym}">
+          <div class="monthly-card-head">
+            <strong>${y}년 ${m}월</strong>
+            <span>성과급+추가 ${won(calc.totalPay - calc.basePay)}</span>
+          </div>
+          <div class="monthly-card-grid">
+            <div>근무일 <b>${calc.workDays}일</b>${calc.extraDays > 0 ? ` (+추가 ${calc.extraDays})` : ""}</div>
+            <div>목표 <b>${calc.targetDays}일</b></div>
+            <div>총매출 <b>${won(calc.grossAllSales)}</b></div>
+            <div>인정매출 <b>${won(calc.regularSales)}</b></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "monthlyModalBackdrop";
+    backdrop.className = "sheet-backdrop";
+    backdrop.style.display = "flex";
+    backdrop.innerHTML = `
+      <div class="sheet" style="max-height:82vh; overflow-y:auto;">
+        <div class="sheet-head">
+          <h2>📊 월별 입력 내역</h2>
+          <button type="button" class="sheet-close" id="closeMonthlyModal" aria-label="닫기">×</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">원하는 달을 누르면 해당 월 화면으로 바로 이동합니다.</div>
+        <div>${cardsHtml || '<div style="font-size:13px; color:var(--text-muted); padding:16px 0;">아직 입력된 내역이 없어요.</div>'}</div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const closeModal = () => backdrop.remove();
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeModal();
+    });
+    backdrop.querySelector("#closeMonthlyModal").addEventListener("click", closeModal);
+    backdrop.querySelectorAll(".monthly-card").forEach(el => {
+      el.addEventListener("click", () => {
+        const [ys, ms] = el.dataset.ym.split("-");
+        viewYear = Number(ys);
+        viewMonth = Number(ms);
+        renderMain();
+        closeModal();
+        toast(`${viewYear}년 ${viewMonth}월로 이동했어요.`);
+      });
+    });
+  }
+
+  document.getElementById("menuMonthlyBtn").addEventListener("click", () => {
+    closeBoardMenu();
+    openMonthlySummary();
   });
 
   /* ===== INIT ===== */
