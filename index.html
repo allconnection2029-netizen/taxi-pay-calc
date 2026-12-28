@@ -309,8 +309,8 @@
     box-shadow: 0 1px 4px rgba(0,0,0,0.2);
   }
 
-  .switch input:checked + .slider { background: var(--accent); }
-  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .switch input:checked + .slider { background: #facc15; box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.5); }
+  .switch input:checked + .slider::before { transform: translateX(20px); background: #111827; }
 
   .btn-primary {
     width: 100%;
@@ -1130,20 +1130,10 @@
       <div class="toggle-row">
         <div class="toggle-info">
           <strong>통행료 매출 제외 (자동 차감)</strong>
-          <span>인정 매출 = (카드 + 현금) − 손님 통행료</span>
+          <span>인정 매출 = (카드 + 현금) − 통행료</span>
         </div>
         <label class="switch">
           <input id="s_excludeToll" type="checkbox" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <strong>복귀콜(빈차) 통행료 회사 지원</strong>
-          <span>켜면 복귀 통행료는 차감 제외 · 끄면 자비 합산</span>
-        </div>
-        <label class="switch">
-          <input id="s_returnTollCompany" type="checkbox" />
           <span class="slider"></span>
         </label>
       </div>
@@ -1320,22 +1310,12 @@
 
       <div class="field-row">
         <div class="field">
-          <label for="f_toll">손님 통행료 (매출 제외)</label>
+          <label for="f_toll">통행료 (매출 제외)</label>
           <div class="input-wrap has-unit">
             <input id="f_toll" type="number" inputmode="numeric" placeholder="0" />
             <span class="unit">원</span>
           </div>
         </div>
-        <div class="field">
-          <label for="f_returnToll">복귀 통행료 (빈차)</label>
-          <div class="input-wrap has-unit">
-            <input id="f_returnToll" type="number" inputmode="numeric" placeholder="0" />
-            <span class="unit">원</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="field-row">
         <div class="field">
           <label for="f_gas">가스비</label>
           <div class="input-wrap has-unit">
@@ -1343,10 +1323,12 @@
             <span class="unit">원</span>
           </div>
         </div>
-        <div class="field">
-          <label for="f_meter">미터기 금액 (참고용)</label>
-          <div class="input-wrap has-unit">
-            <input id="f_meter" type="number" inputmode="numeric" placeholder="0" />
+      </div>
+
+      <div class="field">
+        <label for="f_meter">미터기 금액 (참고용)</label>
+        <div class="input-wrap has-unit">
+          <input id="f_meter" type="number" inputmode="numeric" placeholder="0" />
             <span class="unit">원</span>
           </div>
         </div>
@@ -1529,13 +1511,11 @@
   function calcRecognizedSales(e) {
     const card = num(e?.card);
     const cash = num(e?.cash);
-    const toll = num(e?.toll);
-    const returnToll = num(e?.returnToll);
+    const toll = num(e?.toll) + num(e?.returnToll);
     const gross = card + cash;
     const deductCustToll = settings.excludeToll ? toll : 0;
-    const deductReturnToll = settings.returnTollCompany ? 0 : returnToll;
-    const net = Math.max(0, gross - deductCustToll - deductReturnToll);
-    return { card, cash, gross, toll, returnToll, deductCustToll, deductReturnToll, net };
+    const net = Math.max(0, gross - deductCustToll);
+    return { card, cash, gross, toll, returnToll: 0, deductCustToll, deductReturnToll: 0, net };
   }
 
   function calcMonth(y, m) {
@@ -1667,7 +1647,6 @@
     document.getElementById("s_deductHoliday").checked = !!settings.deductHoliday;
     document.getElementById("s_deductLeave").checked = !!settings.deductLeave;
     document.getElementById("s_excludeToll").checked = !!settings.excludeToll;
-    document.getElementById("s_returnTollCompany").checked = !!settings.returnTollCompany;
     document.getElementById("s_separateExtra").checked = !!settings.separateExtra;
     document.getElementById("s_extraGasSelf").checked = !!settings.extraGasSelf;
     document.getElementById("s_theme").value = settings.theme || "auto";
@@ -1713,7 +1692,6 @@
       deductHoliday: document.getElementById("s_deductHoliday").checked,
       deductLeave: document.getElementById("s_deductLeave").checked,
       excludeToll: document.getElementById("s_excludeToll").checked,
-      returnTollCompany: document.getElementById("s_returnTollCompany").checked,
       separateExtra: document.getElementById("s_separateExtra").checked,
       extraGasSelf: document.getElementById("s_extraGasSelf").checked,
       theme: document.getElementById("s_theme").value,
@@ -1831,8 +1809,7 @@
       <div class="bd-row"><span>초과 성과급 (${settings.incentiveRate}%)</span><strong>${won(c.incentive)}</strong></div>
       <div class="bd-row"><span>추가근무 (${c.extraDays}일 · ${won(c.extraSales)})</span><strong>${won(c.extraNet)}</strong></div>
       ${c.basePay > 0 ? `<div class="bd-row"><span>월 기본급</span><strong>${won(c.basePay)}</strong></div>` : ""}
-      <div class="bd-row"><span>누적 가스비 · 손님 통행료</span><strong>${won(c.totalGas)} · ${won(c.totalToll)}</strong></div>
-      ${c.totalReturnToll > 0 ? `<div class="bd-row"><span>복귀 통행료 (${settings.returnTollCompany ? "회사 지원" : "자비 차감"})</span><strong>${won(c.totalReturnToll)}</strong></div>` : ""}
+      <div class="bd-row"><span>누적 가스비 · 통행료</span><strong>${won(c.totalGas)} · ${won(c.totalToll)}</strong></div>
       <div class="bd-row total"><span>예상 합계</span><span>${won(c.totalPay)}</span></div>
     `;
 
@@ -1873,8 +1850,7 @@
         if (holName) badgesHtml += `<span class="tag tag-holiday">${holName}</span>`;
 
         const bits = [`카드 ${rs.card.toLocaleString("ko-KR")}`, `현금 ${rs.cash.toLocaleString("ko-KR")}`];
-        if (rs.toll > 0) bits.push(`손님통행 ${rs.toll.toLocaleString("ko-KR")}`);
-        if (rs.returnToll > 0) bits.push(`복귀 ${rs.returnToll.toLocaleString("ko-KR")}${settings.returnTollCompany ? "(지원)" : "(자비)"}`);
+        if (rs.toll > 0) bits.push(`통행 ${rs.toll.toLocaleString("ko-KR")}`);
         if (gas > 0) bits.push(`가스 ${gas.toLocaleString("ko-KR")}`);
         if (e?.memo) bits.push(e.memo);
         detailText = bits.join(" · ");
@@ -1903,7 +1879,6 @@
         badgesHtml += `<span class="tag tag-extra">추가근무</span>`;
         const bits = [`인정 ${rs.net.toLocaleString("ko-KR")}`];
         if (rs.toll > 0) bits.push(`통행 ${rs.toll.toLocaleString("ko-KR")}`);
-        if (rs.returnToll > 0) bits.push(`복귀 ${rs.returnToll.toLocaleString("ko-KR")}${settings.returnTollCompany ? "(지원)" : "(자비)"}`);
         if (gas > 0) bits.push(`가스 ${gas.toLocaleString("ko-KR")}`);
         if (e?.memo) bits.push(e.memo);
         detailText = bits.join(" · ");
@@ -2012,8 +1987,8 @@
 
     document.getElementById("f_card").value = e?.card ? e.card : "";
     document.getElementById("f_cash").value = e?.cash ? e.cash : "";
-    document.getElementById("f_toll").value = e?.toll ? e.toll : "";
-    document.getElementById("f_returnToll").value = e?.returnToll ? e.returnToll : "";
+    const mergedToll = num(e?.toll) + num(e?.returnToll);
+    document.getElementById("f_toll").value = mergedToll > 0 ? mergedToll : "";
     document.getElementById("f_gas").value = e?.gas ? e.gas : "";
     document.getElementById("f_meter").value = e?.meter ? e.meter : "";
     document.getElementById("f_memo").value = e?.memo || "";
@@ -2045,18 +2020,14 @@
       const rs = calcRecognizedSales({
         card: document.getElementById("f_card").value,
         cash: document.getElementById("f_cash").value,
-        toll: document.getElementById("f_toll").value,
-        returnToll: document.getElementById("f_returnToll").value
+        toll: document.getElementById("f_toll").value
       });
       const gas = num(document.getElementById("f_gas").value);
       const meter = num(document.getElementById("f_meter").value);
 
       let html = `<div class="preview-row"><span>총 매출 (카드+현금)</span><strong>${won(rs.gross)}</strong></div>`;
       if (rs.deductCustToll > 0) {
-        html += `<div class="preview-row"><span>손님 통행료 차감</span><strong>−${won(rs.deductCustToll)}</strong></div>`;
-      }
-      if (rs.returnToll > 0) {
-        html += `<div class="preview-row"><span>복귀 통행료 (${settings.returnTollCompany ? "회사 지원" : "자비 차감"})</span><strong>${settings.returnTollCompany ? "차감 없음" : "−" + won(rs.deductReturnToll)}</strong></div>`;
+        html += `<div class="preview-row"><span>통행료 차감</span><strong>−${won(rs.deductCustToll)}</strong></div>`;
       }
       html += `<div class="preview-row"><span>인정 매출</span><strong>${won(rs.net)}</strong></div>`;
 
@@ -2090,7 +2061,7 @@
     });
   });
 
-  ["f_card", "f_cash", "f_toll", "f_returnToll", "f_gas", "f_meter"].forEach(id => {
+  ["f_card", "f_cash", "f_toll", "f_gas", "f_meter"].forEach(id => {
     document.getElementById(id).addEventListener("input", updateSheetPreview);
   });
 
@@ -2126,7 +2097,6 @@
         card: num(document.getElementById("f_card").value),
         cash: num(document.getElementById("f_cash").value),
         toll: num(document.getElementById("f_toll").value),
-        returnToll: num(document.getElementById("f_returnToll").value),
         gas: num(document.getElementById("f_gas").value),
         meter: num(document.getElementById("f_meter").value),
         memo
@@ -2401,7 +2371,7 @@
 
   document.getElementById("csvBtn").addEventListener("click", () => {
     const totalDays = daysInMonth(viewYear, viewMonth);
-    const lines = ["날짜,요일,구분,카드매출,현금매출,총매출,손님통행료,복귀통행료,인정매출,가스비,미터기참고,메모"];
+    const lines = ["날짜,요일,구분,카드매출,현금매출,총매출,통행료,인정매출,가스비,미터기참고,메모"];
     for (let d = 1; d <= totalDays; d++) {
       const ds = fmtDate(viewYear, viewMonth, d);
       const dow = DOW[new Date(viewYear, viewMonth - 1, d).getDay()];
@@ -2410,7 +2380,7 @@
       const label = { work: "일반근무", extra: "추가근무", leave: "월차", holiday: "공휴일", off: "휴무" }[eff] || "휴무";
       const rs = calcRecognizedSales(e);
       const memo = `"${String(e.memo || "").replaceAll('"', '""')}"`;
-      lines.push([ds, dow, label, rs.card, rs.cash, rs.gross, rs.toll, rs.returnToll, rs.net, num(e.gas), num(e.meter), memo].join(","));
+      lines.push([ds, dow, label, rs.card, rs.cash, rs.gross, rs.toll, rs.net, num(e.gas), num(e.meter), memo].join(","));
     }
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
