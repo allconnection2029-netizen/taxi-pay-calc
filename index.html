@@ -1975,10 +1975,12 @@
       pill.textContent = `${won(Math.abs(c.diff))} 남음`;
     }
 
+    const totalWorkedDays = settings.separateExtra ? (c.workDays + c.extraDays) : c.workDays;
+    const regularWorkedDays = settings.separateExtra ? c.workDays : Math.max(0, c.workDays - c.extraDays);
     document.getElementById("bdGrossTotal").textContent = won(c.grossAllSales);
-    document.getElementById("bdWorkDays").innerHTML = `${c.workDays}<small> / ${c.targetDays}일</small>`;
+    document.getElementById("bdWorkDays").innerHTML = `${totalWorkedDays}<small> / ${c.targetDays}일</small>`;
     const parts = [];
-    if (c.extraDays > 0) parts.push(`추가 ${c.extraDays}일`);
+    if (c.extraDays > 0) parts.push(`일반 ${regularWorkedDays} · 추가 ${c.extraDays}`);
     if (c.totalDeductDays > 0) parts.push(`차감 ${c.totalDeductDays}일`);
     document.getElementById("bdWorkSub").textContent = parts.length ? parts.join(" · ") : `만근 기준 ${c.fullDays}일`;
 
@@ -2663,7 +2665,7 @@
             <span>성과급+추가 ${won(calc.totalPay - calc.basePay)}</span>
           </div>
           <div class="monthly-card-grid">
-            <div>근무일 <b>${calc.workDays}일</b>${calc.extraDays > 0 ? ` (+추가 ${calc.extraDays})` : ""}</div>
+            <div>총 근무 <b>${settings.separateExtra ? (calc.workDays + calc.extraDays) : calc.workDays}일</b>${calc.extraDays > 0 ? ` (일반 ${settings.separateExtra ? calc.workDays : Math.max(0, calc.workDays - calc.extraDays)}·추가 ${calc.extraDays})` : ""}</div>
             <div>목표 <b>${calc.targetDays}일</b></div>
             <div>총매출 <b>${won(calc.grossAllSales)}</b></div>
             <div>인정매출 <b>${won(calc.regularSales)}</b></div>
