@@ -2119,25 +2119,36 @@
     return tesseractPromise;
   }
 
-  function preprocessImageToCanvas(file) {
+  function preprocessImageToCanvas(file, mode) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        // 적당한 해상도로 리사이즈 (가로/세로 최대 1600px)
         const maxSide = 1600;
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
-        const scale = Math.min(1, maxSide / Math.max(w, h));
-        w = Math.round(w * scale);
-        h = Math.round(h * scale);
+        const nw = img.naturalWidth || img.width;
+        const nh = img.naturalHeight || img.height;
+
+        // mode === "crop": 어두운 차량/손 여백을 조금 줄인 중앙부(가로 82%, 세로 86%)
+        const sx = mode === "crop" ? Math.round(nw * 0.09) : 0;
+        const sy = mode === "crop" ? Math.round(nh * 0.07) : 0;
+        const sw = mode === "crop" ? Math.round(nw * 0.82) : nw;
+        const sh = mode === "crop" ? Math.round(nh * 0.86) : nh;
+
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        const w = Math.round(sw * scale);
+        const h = Math.round(sh * scale);
 
         const c = document.createElement("canvas");
         c.width = w;
         c.height = h;
         const ctx = c.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+
+        if (mode === "raw") {
+          resolve(c);
+          return;
+        }
 
         const im = ctx.getImageData(0, 0, w, h);
         const d = im.data;
@@ -2148,13 +2159,12 @@
           sum += g;
         }
         const avg = sum / (d.length / 4);
-        // 티머니 단말기처럼 어두운 배경에 흰 글씨면 자동 반전!
-        const invert = avg < 115;
+        const invert = mode === "invert" ? true : (mode === "normal" ? false : avg < 105);
 
-        // 명암 스트레칭 (그림자·흐린 글씨 선명하게)
+        // 부드러운 명암 보정 (글씨 날아가지 않게 1.28)
         for (let i = 0; i < d.length; i += 4) {
           let g = invert ? 255 - d[i] : d[i];
-          g = (g - 128) * 1.45 + 128;
+          g = (g - 128) * 1.28 + 128;
           g = Math.max(0, Math.min(255, g));
           d[i] = d[i + 1] = d[i + 2] = g;
         }
@@ -2169,20 +2179,26 @@
     });
   }
 
+  function fixDigitLookalikes(s) {
+    return String(s || "")
+      .replace(/[Oo]/g, "0")
+      .replace(/[Il|]/g, "1")
+      .replace(/,/g, "")
+      .replace(/\s+/g, "");
+  }
+
   function extractWonCandidates(raw) {
-    // 콤마/점/공백 섞인 4~7자리 금액 후보 전부 뽑기 (예: 442,000 / 51,010 / 395.000)
     const nums = [];
-    const re = /\b(\d{1,3}(?:[,. ]\d{3})+|\d{4,7})\b/g;
+    // 숫자(또는 O/I 혼동 문자) + 콤마/점/공백 포함 4~7자리 금액 후보
+    const re = /([0-9OoIl]{1,3}(?:[,. ][0-9OoIl]{3})+|[0-9OoIl]{4,7})/g;
     let m;
     while ((m = re.exec(raw)) !== null) {
-      const val = num(m[1].replace(/[,. ]/g, ""));
-      // 연도/전화/시간 제외: 1,000원 ~ 2,000,000원
-      if (val >= 1000 && val <= 2000000) {
-        // 2020~2035 연도 제외
-        if (val >= 2020 && val <= 2035) continue;
-        // 10원 단위 이상(한국 택시/LPG 영수증 현실 범위)
-        if (val % 10 === 0) nums.push(val);
-      }
+      const cleaned = fixDigitLookalikes(m[1]).replace(/[,.]/g, "");
+      if (!/^\d{4,7}$/.test(cleaned)) continue;
+      const val = num(cleaned);
+      if (val < 1000 || val > 2000000) continue;
+      if (val >= 2020 && val <= 2035) continue;
+      if (val % 10 === 0) nums.push(val);
     }
     return nums;
   }
@@ -2192,54 +2208,56 @@
     const clean = raw.replace(/,/g, "").replace(/\s+/g, " ");
     const out = {};
 
-    // 1) 키워드 기반 (오탈자 허용 유연 매칭)
-    const isGas = /가스|가쓰|부탄|충전|유류|LPG|부탠|단가|공급|세액|리터|\b\d+\.\d{2,3}\s*L\b/i.test(clean);
+    const isGas = /가스|가쓰|부탄|충전|유류|LPG|부탠|단가|공급|세액|리터|\d+\.\d{2,3}\s*L/i.test(clean);
     const isTmoneyTotal = /거래내역|내역인쇄|상세내역|집계시작|집계종료|교통카드|총합|합계|현금영수증/.test(clean);
     const isMeterMain = /수입|입금|빈차|시외|시내|지불|수기결제|예약중|호출|OBD/.test(clean);
 
-    // 가스 영수증: 금액 뒤 4~6자리 or 1만~15만 사이 10원 단위 최대 금액
+    // 1) 가스 영수증
     if (isGas) {
-      const m = clean.match(/(?:금\s*액|금\s*약|합\s*계|승인|결제)[^0-9]{0,14}(\d{4,6})/);
+      const m = clean.match(/(?:금\s*액|금\s*약|합\s*계|승인|결제)[^0-9Oo]{0,16}([0-9OoIl ]{4,8})/);
       if (m) {
-        out.gas = num(m[1]);
-      } else {
+        const v = num(fixDigitLookalikes(m[1]));
+        if (v >= 5000 && v <= 150000) out.gas = v;
+      }
+      if (!out.gas) {
         const cands = extractWonCandidates(raw).filter(v => v >= 5000 && v <= 150000);
         if (cands.length) out.gas = Math.max(...cands);
       }
     }
 
-    // 티머니 거래내역조회: 총합계 -> 카드 매출
+    // 2) 티머니 거래내역조회: 총합계 -> 카드 매출
     if (isTmoneyTotal && !isGas) {
-      const mTotal = clean.match(/(?:총\s*합|합\s*계|합\s*겨|총\s*액|카\s*드)[^0-9]{0,16}(\d{4,7})/);
+      const mTotal = clean.match(/(?:총\s*합|합\s*계|합\s*겨|총\s*액|카\s*드)[^0-9Oo]{0,18}([0-9OoIl .]{4,9})/);
       if (mTotal) {
-        out.card = num(mTotal[1]);
-      } else {
+        const v = num(fixDigitLookalikes(mTotal[1]).replace(/\./g, ""));
+        if (v >= 10000 && v <= 1500000) out.card = v;
+      }
+      if (!out.card) {
         const cands = extractWonCandidates(raw).filter(v => v >= 10000 && v <= 1500000);
         if (cands.length) out.card = Math.max(...cands);
       }
     }
 
-    // 미터기 메인 화면: 수입금 -> 미터기 참고용
+    // 3) 미터기 메인 화면: 수입금 -> 미터기 참고용
     if (isMeterMain && !isGas) {
-      const mMeter = clean.match(/(?:수\s*입|입\s*금|미\s*터)[^0-9]{0,14}(\d{4,7})/);
+      const mMeter = clean.match(/(?:수\s*입|입\s*금|미\s*터)[^0-9Oo]{0,16}([0-9OoIl .]{4,9})/);
       if (mMeter) {
-        out.meter = num(mMeter[1]);
-      } else {
+        const v = num(fixDigitLookalikes(mMeter[1]).replace(/\./g, ""));
+        if (v >= 10000 && v <= 1500000) out.meter = v;
+      }
+      if (!out.meter) {
         const cands = extractWonCandidates(raw).filter(v => v >= 10000 && v <= 1500000);
         if (cands.length) out.meter = Math.max(...cands);
       }
     }
 
-    // 2) 최후 폴백: 키워드를 다 놓쳤을 때도 "XXX,000원" 같은 뚜렷한 금액이 있으면 후보 제안
+    // 4) 최후 폴백: "원" 앞 숫자 or 가장 큰 현실 금액
     if (!out.card && !out.gas && !out.meter) {
-      const wonMatch = raw.match(/(\d{1,3}(?:[,.]\d{3})+|\d{4,7})\s*원/);
+      const wonMatch = raw.match(/([0-9OoIl]{1,3}(?:[,. ][0-9OoIl]{3})+|[0-9OoIl]{4,7})\s*원/);
       if (wonMatch) {
-        const v = num(wonMatch[1].replace(/[,.]/g, ""));
-        if (v >= 5000 && v <= 120000 && v % 100 !== 0) {
-          out.gas = v; // 51,010원처럼 10원 단위면 가스비 가능성 높음
-        } else if (v >= 10000 && v <= 1500000) {
-          out.card = v;
-        }
+        const v = num(fixDigitLookalikes(wonMatch[1]).replace(/[,.]/g, ""));
+        if (v >= 5000 && v <= 120000 && v % 100 !== 0) out.gas = v;
+        else if (v >= 10000 && v <= 1500000) out.card = v;
       }
     }
     return out;
@@ -2253,21 +2271,33 @@
     img.src = objUrl;
     img.classList.remove("hidden");
 
-    status.textContent = "⏳ 사진 명암 보정 후 글자 읽는 중... (첫 1회는 약 5~10초)";
+    status.textContent = "⏳ 사진 읽는 중... (1단계: 기본 인식)";
     try {
-      const canvas = await preprocessImageToCanvas(file);
       const T = await loadTesseract();
-      const res = await T.recognize(canvas, "kor+eng", {
-        logger: m => {
-          if (m.status === "recognizing text" && typeof m.progress === "number") {
-            status.textContent = `⏳ 글자 인식 중... ${Math.round(m.progress * 100)}%`;
-          }
-        }
-      });
-      const text = res?.data?.text || "";
-      const parsed = parseReceiptNumbers(text);
-      const applied = [];
+      let bestText = "";
+      let parsed = {};
+      const modes = ["raw", "crop"];
 
+      for (let i = 0; i < modes.length; i++) {
+        const mode = modes[i];
+        status.textContent = i === 0
+          ? "⏳ 사진 읽는 중... (1/2 기본 인식)"
+          : "⏳ 다시 더 선명하게 읽는 중... (2/2 확대·보정)";
+        const canvas = await preprocessImageToCanvas(file, mode);
+        const res = await T.recognize(canvas, "kor+eng", {
+          logger: m => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              status.textContent = `⏳ 글자 인식 중 (${i + 1}/2)... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+        const text = res?.data?.text || "";
+        bestText += (bestText ? "\n" : "") + text;
+        parsed = parseReceiptNumbers(bestText);
+        if (parsed.card || parsed.gas || parsed.meter) break;
+      }
+
+      const applied = [];
       if (parsed.card) {
         document.getElementById("f_card").value = parsed.card;
         applied.push(`카드 ${won(parsed.card)}`);
@@ -2286,10 +2316,10 @@
         status.textContent = `✅ 자동 입력: ${applied.join(" · ")} (사진과 맞는지 꼭 확인하세요!)`;
         toast("인식된 숫자를 채웠어요!");
       } else {
-        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 60);
+        const snippet = bestText.replace(/\s+/g, " ").trim().slice(0, 120);
         status.textContent = snippet
-          ? `⚠ 금액을 못 찾았어요 (읽힌 글자: "${snippet}...") — 직접 입력해 주세요.`
-          : "⚠ 사진에서 글자를 못 읽었어요. 밝고 정면으로 다시 찍거나 직접 입력해 주세요.";
+          ? `⚠ 금액을 못 찾았어요 (읽힌 글자: "${snippet}") — 직접 입력해 주세요.`
+          : "⚠ 사진에서 글자를 못 읽었어요. 밝고 가깝게 찍어 주세요.";
       }
     } catch {
       status.textContent = "⚠ 오프라인이거나 인식 도구를 불러오지 못했어요. 직접 입력해 주세요.";
