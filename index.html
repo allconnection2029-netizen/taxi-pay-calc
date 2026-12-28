@@ -1511,6 +1511,7 @@
             <input id="f_toll" type="number" inputmode="numeric" placeholder="0" />
             <span class="unit">원</span>
           </div>
+          <p class="helper" style="margin:4px 0 0; font-size:11.5px; line-height:1.4;">정확한 성과급 계산을 위해 매출에서 제외되는 통행료를 자세히 입력해 주세요.</p>
         </div>
         <div class="field">
           <label for="f_gas">가스비</label>
@@ -1518,15 +1519,7 @@
             <input id="f_gas" type="number" inputmode="numeric" placeholder="0" />
             <span class="unit">원</span>
           </div>
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="f_meter">미터기 금액 (참고용)</label>
-        <div class="input-wrap has-unit">
-          <input id="f_meter" type="number" inputmode="numeric" placeholder="0" />
-            <span class="unit">원</span>
-          </div>
+          <p class="helper" style="margin:4px 0 0; font-size:11.5px; line-height:1.4;">휴일(추가)근무 시 가스비가 빠지는 회사는 추가근무한 날만 가스비를 입력해도 됩니다.</p>
         </div>
       </div>
     </div>
@@ -2194,7 +2187,6 @@
     const mergedToll = num(e?.toll) + num(e?.returnToll);
     document.getElementById("f_toll").value = mergedToll > 0 ? mergedToll : "";
     document.getElementById("f_gas").value = e?.gas ? e.gas : "";
-    document.getElementById("f_meter").value = e?.meter ? e.meter : "";
     document.getElementById("f_memo").value = e?.memo || "";
     document.getElementById("ocrPreviewImg").classList.add("hidden");
     document.getElementById("ocrPreviewImg").removeAttribute("src");
@@ -2231,7 +2223,6 @@
         toll: document.getElementById("f_toll").value
       });
       const gas = num(document.getElementById("f_gas").value);
-      const meter = num(document.getElementById("f_meter").value);
 
       let html = `<div class="preview-row"><span>총 매출 (카드+현금)</span><strong>${won(rs.gross)}</strong></div>`;
       if (rs.deductCustToll > 0) {
@@ -2269,7 +2260,7 @@
     });
   });
 
-  ["f_card", "f_cash", "f_toll", "f_gas", "f_meter"].forEach(id => {
+  ["f_card", "f_cash", "f_toll", "f_gas"].forEach(id => {
     document.getElementById(id).addEventListener("input", updateSheetPreview);
   });
 
@@ -2306,7 +2297,6 @@
         cash: num(document.getElementById("f_cash").value),
         toll: num(document.getElementById("f_toll").value),
         gas: num(document.getElementById("f_gas").value),
-        meter: num(document.getElementById("f_meter").value),
         memo
       };
     }
@@ -2518,10 +2508,6 @@
       if (parsed.gas) {
         document.getElementById("f_gas").value = parsed.gas;
         applied.push(`가스 ${won(parsed.gas)}`);
-      }
-      if (parsed.meter) {
-        document.getElementById("f_meter").value = parsed.meter;
-        applied.push(`미터기 ${won(parsed.meter)}`);
       }
       updateSheetPreview();
 
