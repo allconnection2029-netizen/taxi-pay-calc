@@ -1307,12 +1307,19 @@
       <div class="toggle-row">
         <div class="toggle-info">
           <strong>월차 기준금 차감</strong>
-          <span>월차 표시 1일당 하루 기준금 차감</span>
+          <span>월차 표시 1일당 기준금 차감 (아래 금액 미입력 시 하루 기준금 자동 적용)</span>
         </div>
         <label class="switch">
           <input id="s_deductLeave" type="checkbox" />
           <span class="slider"></span>
         </label>
+      </div>
+      <div class="field" style="margin: -4px 0 12px; padding: 0 2px;">
+        <label for="s_leaveDeductAmount" style="font-size:12px; color:var(--muted);">월차 1일 차감액 (선택 · 기준금과 다를 때만 입력)</label>
+        <div class="input-wrap has-unit">
+          <input id="s_leaveDeductAmount" type="number" inputmode="numeric" placeholder="비워 두면 하루 기준금과 동일" />
+          <span class="unit">원</span>
+        </div>
       </div>
       <div class="toggle-row">
         <div class="toggle-info">
@@ -1780,8 +1787,10 @@
     const appliedLeaveDeduct = settings.deductLeave ? leaveDays : 0;
     const totalDeductDays = appliedHolidayDeduct + appliedLeaveDeduct;
 
+    const customLeaveAmt = num(settings.leaveDeductAmount);
+    const leaveDeductPerDay = settings.deductLeave ? (customLeaveAmt > 0 ? customLeaveAmt : quotaPerDay) : 0;
     const targetDays = Math.max(0, fullDays - totalDeductDays);
-    const monthlyQuota = targetDays * quotaPerDay;
+    const monthlyQuota = Math.max(0, (fullDays - appliedHolidayDeduct) * quotaPerDay - (leaveDays * leaveDeductPerDay));
     const diff = regularSales - monthlyQuota;
     const incentive = diff > 0 ? Math.round(diff * (num(settings.incentiveRate) / 100)) : 0;
 
@@ -1843,6 +1852,7 @@
     syncExtraRatioUI(settings.extraRate);
     document.getElementById("s_deductHoliday").checked = !!settings.deductHoliday;
     document.getElementById("s_deductLeave").checked = !!settings.deductLeave;
+    document.getElementById("s_leaveDeductAmount").value = num(settings.leaveDeductAmount) > 0 ? num(settings.leaveDeductAmount) : "";
     document.getElementById("s_excludeToll").checked = !!settings.excludeToll;
     document.getElementById("s_separateExtra").checked = !!settings.separateExtra;
     document.getElementById("s_extraGasSelf").checked = !!settings.extraGasSelf;
@@ -1888,6 +1898,7 @@
       extraRate: Math.max(0, Math.min(100, num(document.getElementById("s_extraRate").value))),
       deductHoliday: document.getElementById("s_deductHoliday").checked,
       deductLeave: document.getElementById("s_deductLeave").checked,
+      leaveDeductAmount: Math.max(0, num(document.getElementById("s_leaveDeductAmount").value)),
       excludeToll: document.getElementById("s_excludeToll").checked,
       separateExtra: document.getElementById("s_separateExtra").checked,
       extraGasSelf: document.getElementById("s_extraGasSelf").checked,
