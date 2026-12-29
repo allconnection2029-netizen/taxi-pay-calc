@@ -2181,10 +2181,8 @@
     document.getElementById("sheetDateTitle").textContent = `${m}월 ${d}일 (${dow})${isToday ? " · 오늘" : ""}`;
     document.getElementById("sheetHolLabel").textContent = holName ? holName : "";
 
-    // 기존 기록 없으면 공휴일(일요일 제외)은 바로 "추가근무", 평일은 "일반근무" 선택 상태로 오픈
-    activeType = (e && (e.type === "work" || e.type === "extra" || e.type === "leave"))
-      ? e.type
-      : (isNonSundayHoliday(dateStr) ? "extra" : "work");
+    // 기존 기록 없으면 바로 매출 입력하기 편하게 "일반근무" 선택 상태로 오픈 (추가근무는 직접 선택)
+    activeType = (e && (e.type === "work" || e.type === "extra" || e.type === "leave")) ? e.type : "work";
 
     document.getElementById("f_card").value = e?.card ? e.card : "";
     document.getElementById("f_cash").value = e?.cash ? e.cash : "";
