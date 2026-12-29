@@ -576,12 +576,13 @@
   }
 
   .status-pill {
-    font-size: 12px;
-    font-weight: 800;
-    padding: 4px 10px;
+    font-size: 16px;
+    font-weight: 900;
+    padding: 6px 13px;
     border-radius: 999px;
     white-space: nowrap;
     flex-shrink: 0;
+    letter-spacing: -0.02em;
   }
 
   .status-pill.pending {
@@ -678,7 +679,7 @@
 
   .board-stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
   }
 
@@ -1439,10 +1440,6 @@
             <div class="k">추가근무 순수익</div>
             <div class="v" id="bdExtra">0원</div>
           </div>
-          <div class="stat-mini highlight">
-            <div class="k" id="bdTotalLabel">총 예상 수익</div>
-            <div class="v" id="bdTotal">0원</div>
-          </div>
         </div>
       </div>
     </div>
@@ -1979,15 +1976,18 @@
     document.getElementById("boardTitle").textContent = `${prefix}${viewYear}년 ${viewMonth}월 전광판`;
 
     const pill = document.getElementById("boardPill");
-    if (c.diff >= 0 && c.monthlyQuota > 0) {
+    if (c.totalPay > 0) {
       pill.className = "status-pill over";
-      pill.textContent = `+${won(c.diff)} 초과!`;
+      pill.textContent = `+${won(c.totalPay)}`;
     } else if (c.monthlyQuota === 0) {
       pill.className = "status-pill pending";
-      pill.textContent = "목표 기준금 0원";
-    } else {
+      pill.textContent = "0원";
+    } else if (c.diff < 0) {
       pill.className = "status-pill pending";
       pill.textContent = `${won(Math.abs(c.diff))} 남음`;
+    } else {
+      pill.className = "status-pill over";
+      pill.textContent = won(c.totalPay);
     }
 
     const totalWorkedDays = settings.separateExtra ? (c.workDays + c.extraDays) : c.workDays;
@@ -2009,8 +2009,6 @@
 
     document.getElementById("bdIncentive").textContent = won(c.incentive);
     document.getElementById("bdExtra").textContent = won(c.extraNet);
-    document.getElementById("bdTotalLabel").textContent = c.basePay > 0 ? "총 예상 (기본급 포함)" : "성과급+추가 합계";
-    document.getElementById("bdTotal").textContent = won(c.totalPay);
 
     // 상세 정산
     const bd = document.getElementById("breakdownBody");
