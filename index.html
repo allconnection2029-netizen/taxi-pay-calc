@@ -1739,6 +1739,11 @@
       const e = entries[ds];
       const eff = getEffectiveType(ds);
 
+      // 일요일 제외 공휴일은 근무(일반/추가) 여부와 관계없이 기준금 차감 대상
+      if (isNonSundayHoliday(ds) || (e && e.type === "holiday")) {
+        holidayDeductDays++;
+      }
+
       if (e) {
         const rs = calcRecognizedSales(e);
         const gas = num(e.gas);
@@ -1767,12 +1772,6 @@
           if (settings.returnTollCompany) totalCompanyReturnToll += rs.returnToll;
         } else if (eff === "leave") {
           leaveDays++;
-        } else if (eff === "holiday") {
-          if (isNonSundayHoliday(ds) || e.type === "holiday") holidayDeductDays++;
-        }
-      } else {
-        if (eff === "holiday") {
-          holidayDeductDays++;
         }
       }
     }
@@ -2182,8 +2181,10 @@
     document.getElementById("sheetDateTitle").textContent = `${m}월 ${d}일 (${dow})${isToday ? " · 오늘" : ""}`;
     document.getElementById("sheetHolLabel").textContent = holName ? holName : "";
 
-    // 기존 기록 없으면 바로 매출 입력하기 편하게 "일반근무" 선택 상태로 오픈
-    activeType = (e && (e.type === "work" || e.type === "extra" || e.type === "leave")) ? e.type : "work";
+    // 기존 기록 없으면 공휴일(일요일 제외)은 바로 "추가근무", 평일은 "일반근무" 선택 상태로 오픈
+    activeType = (e && (e.type === "work" || e.type === "extra" || e.type === "leave"))
+      ? e.type
+      : (isNonSundayHoliday(dateStr) ? "extra" : "work");
 
     document.getElementById("f_card").value = e?.card ? e.card : "";
     document.getElementById("f_cash").value = e?.cash ? e.cash : "";
