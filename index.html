@@ -678,9 +678,39 @@
   }
 
   .board-stats {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 14px;
+    padding: 13px 16px;
+  }
+
+  .board-stats.pending {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  .payout-label {
+    font-size: 16px;
+    font-weight: 800;
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+
+  .payout-value {
+    font-size: 24px;
+    font-weight: 900;
+    color: #6ee7b7;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .board-stats.pending .payout-value {
+    color: #fcd34d;
+    font-size: 20px;
   }
 
   .stat-mini {
@@ -1431,15 +1461,9 @@
           <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
         </div>
 
-        <div class="board-stats">
-          <div class="stat-mini">
-            <div class="k">초과 성과급</div>
-            <div class="v" id="bdIncentive">0원</div>
-          </div>
-          <div class="stat-mini">
-            <div class="k">추가근무 순수익</div>
-            <div class="v" id="bdExtra">0원</div>
-          </div>
+        <div class="board-stats" id="boardPayoutBar">
+          <div class="payout-label" id="bdPayoutLabel">12월 받을 성과급</div>
+          <div class="payout-value" id="bdPayoutValue">0원</div>
         </div>
       </div>
     </div>
@@ -1976,18 +2000,8 @@
     document.getElementById("boardTitle").textContent = `${prefix}${viewYear}년 ${viewMonth}월 전광판`;
 
     const pill = document.getElementById("boardPill");
-    if (c.totalPay > 0) {
-      pill.className = "status-pill over";
-      pill.textContent = `+${won(c.totalPay)}`;
-    } else if (c.monthlyQuota === 0) {
-      pill.className = "status-pill pending";
-      pill.textContent = "0원";
-    } else if (c.diff < 0) {
-      pill.className = "status-pill pending";
-      pill.textContent = `${won(Math.abs(c.diff))} 남음`;
-    } else {
-      pill.className = "status-pill over";
-      pill.textContent = won(c.totalPay);
+    if (pill) {
+      pill.style.display = "none";
     }
 
     const totalWorkedDays = settings.separateExtra ? (c.workDays + c.extraDays) : c.workDays;
@@ -2007,8 +2021,23 @@
     fill.style.width = `${pct}%`;
     fill.classList.toggle("done", c.diff >= 0 && c.monthlyQuota > 0);
 
-    document.getElementById("bdIncentive").textContent = won(c.incentive);
-    document.getElementById("bdExtra").textContent = won(c.extraNet);
+    const payoutBar = document.getElementById("boardPayoutBar");
+    const payoutLabel = document.getElementById("bdPayoutLabel");
+    const payoutValue = document.getElementById("bdPayoutValue");
+    payoutLabel.textContent = c.basePay > 0 ? `${viewMonth}월 예상 수령액` : `${viewMonth}월 받을 성과급`;
+    if (c.totalPay > 0) {
+      payoutBar.classList.remove("pending");
+      payoutValue.textContent = `+${won(c.totalPay)}`;
+    } else if (c.monthlyQuota === 0) {
+      payoutBar.classList.add("pending");
+      payoutValue.textContent = "0원";
+    } else if (c.diff < 0) {
+      payoutBar.classList.add("pending");
+      payoutValue.textContent = `${won(Math.abs(c.diff))} 남음`;
+    } else {
+      payoutBar.classList.remove("pending");
+      payoutValue.textContent = won(c.totalPay);
+    }
 
     // 상세 정산
     const bd = document.getElementById("breakdownBody");
